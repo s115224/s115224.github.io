@@ -1,421 +1,234 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>歡樂彈珠機</title>
+<title>湯姆熊經典倍率彈珠台</title>
+<script src="https://cloudflare.com"></script>
 <style>
-*{box-sizing:border-box}
-body{
-  margin:0;padding:15px;background:#071c3b;
-  color:white;font-family:Arial,sans-serif;text-align:center;
-}
-h1{color:#ffd34e;text-shadow:0 0 12px #ff9d00}
-.machine{
-  max-width:460px;margin:auto;background:#102e56;
-  border:7px solid #e7b83c;border-radius:22px;
-  padding:12px;box-shadow:0 0 20px #000;
-}
-.panel{
-  display:grid;grid-template-columns:repeat(3,1fr);
-  gap:5px;background:#050d1d;padding:12px;
-  border:3px solid #c99b30;border-radius:10px;margin-bottom:12px;
-}
-.panel strong{display:block;color:#ffdb52;font-size:22px;margin-top:4px}
-.lamps{
-  display:grid;grid-template-columns:repeat(12,1fr);
-  gap:2px;margin:12px 0;
-}
-.lamp{
-  padding:8px 0;border-radius:5px;
-  background:#263344;border:1px solid #68758a;
-  color:#8995a8;font-weight:bold;font-size:11px;
-}
-.lamp.on{
-  background:#ffdc39;color:#5b2300;
-  border-color:white;box-shadow:0 0 10px #ffe45c;
-}
-canvas{
-  width:100%;height:auto;background:#0b2445;
-  border:3px solid #d5ad4c;border-radius:10px;
-  display:block;touch-action:manipulation;
-}
-button{
-  border:0;border-radius:10px;padding:13px 20px;
-  margin:7px;background:#d82e24;color:white;
-  font-size:17px;font-weight:bold;cursor:pointer;
-}
-button:disabled{opacity:.4;cursor:not-allowed}
-.message{color:#ffdf6c;min-height:28px;margin:10px}
-.hint{font-size:13px;color:#c5d3e7}
+  body { background: #1a1a2e; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 15px; }
+  #top-panel { background: #16213e; border: 3px solid #e94560; border-radius: 10px; padding: 10px 20px; width: 380px; text-align: center; margin-bottom: 10px; }
+  .led-box { font-size: 28px; font-weight: bold; color: #ff2e63; background: #000; padding: 5px 15px; border-radius: 5px; display: inline-block; letter-spacing: 3px; }
+  .mult-row { display: flex; justify-content: space-around; margin-top: 10px; }
+  .mult-light { width: 45px; height: 35px; line-height: 35px; border-radius: 50%; background: #333; color: #888; font-weight: bold; }
+  .mult-light.active { background: #ff2e63; color: #fff; box-shadow: 0 0 15px #ff2e63; }
+  #controls { margin-top: 10px; display: flex; gap: 15px; align-items: center; }
+  button { background: #e94560; color: white; border: none; padding: 12px 20px; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; }
+  button:disabled { background: #555; cursor: not-allowed; }
+  #power-bar-bg { width: 150px; height: 20px; background: #333; border-radius: 10px; overflow: hidden; }
+  #power-bar { width: 0%; height: 100%; background: #08d9d6; }
+  canvas { border: 4px solid #f9ed69; border-radius: 12px; background: #252a34; }
 </style>
 </head>
 <body>
 
-<h1>★ 歡樂彈珠機 ★</h1>
-
-<div class="machine">
-  <div class="panel">
-    <div>剩餘次數<strong id="shots">10</strong></div>
-    <div>遊戲分數<strong id="score">0</strong></div>
-    <div>本局倍率<strong id="multiplier">—</strong></div>
+<div id="top-panel">
+  <div>彩票: <span id="tickets" style="color:#f9ed69;font-weight:bold;">0</span> 張 ｜ 押注球數: <span class="led-box" id="bet-display">01</span></div>
+  <div class="mult-row">
+    <div class="mult-light" id="m-2">2倍</div>
+    <div class="mult-light" id="m-4">4倍</div>
+    <div class="mult-light" id="m-6">6倍</div>
+    <div class="mult-light" id="m-8">8倍</div>
+    <div class="mult-light" id="m-10">10倍</div>
   </div>
+</div>
 
-  <div class="lamps" id="lamps"></div>
-  <canvas id="game" width="400" height="570"></canvas>
+<div id="game-container"></div>
 
-  <div class="message" id="message">按下開始遊戲！</div>
-
-  <button id="start" onclick="startGame()">開始遊戲</button>
-  <button id="fire" onclick="fireBall()" disabled>發射彈珠</button>
-  <button onclick="resetGame()">重新開始</button>
-
-  <p class="hint">先點擊彈珠台選擇方向，再按「發射彈珠」。彈珠會落入下方 12 個獨立管道。</p>
+<div id="controls">
+  <button id="btn-bet">1. 押注/啟動跑燈</button>
+  <div>
+    <div style="font-size:12px; margin-bottom:3px;">2. 按住 [空白鍵] 拉桿蓄力</div>
+    <div id="power-bar-bg"><div id="power-bar"></div></div>
+  </div>
 </div>
 
 <script>
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
-
-const multipliers=[2,4,6,8,10];
-const lampCounts=[4,3,2,1,1];
-
-let score=0;
-let shots=10;
-let active=false;
-let playing=false;
-let ball=null;
-let target=-1;
-let lamps=Array(12).fill(false);
-let aimX=200;
-let pipeIndex=-1;
-
-const pipeTop=425;
-const pipeBottom=550;
-const pipeWidth=400/12;
-
-const pins=[];
-for(let y=65;y<390;y+=43){
-  for(let x=25;x<390;x+=34){
-    pins.push({
-      x:x+(Math.floor(y/43)%2)*17,
-      y:y,
-      r:4
-    });
-  }
-}
-
-function chooseTarget(){
-  target=Math.floor(Math.random()*multipliers.length);
-  lamps=Array(12).fill(false);
-
-  const indices=Array.from({length:12},(_,i)=>i);
-
-  for(let i=indices.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
-    [indices[i],indices[j]]=[indices[j],indices[i]];
-  }
-
-  for(let i=0;i<lampCounts[target];i++){
-    lamps[indices[i]]=true;
-  }
-
-  renderLamps();
-  document.getElementById("multiplier").textContent=
-    multipliers[target]+"×";
-}
-
-function renderLamps(){
-  document.getElementById("lamps").innerHTML=
-    lamps.map((on,i)=>`
-      <div class="lamp ${on?"on":""}">${i+1}</div>
-    `).join("");
-}
-
-function updateUI(){
-  document.getElementById("shots").textContent=shots;
-  document.getElementById("score").textContent=score;
-}
-
-function setMessage(text){
-  document.getElementById("message").textContent=text;
-}
-
-function startGame(){
-  if(active||playing||shots<=0)return;
-
-  active=true;
-  chooseTarget();
-  pipeIndex=-1;
-
-  setMessage("本局倍率已決定！選擇方向後發射。");
-
-  document.getElementById("start").disabled=true;
-  document.getElementById("fire").disabled=false;
-
-  drawMachine();
-}
-
-function fireBall(){
-  if(!active||playing||shots<=0)return;
-
-  shots--;
-  playing=true;
-  pipeIndex=-1;
-
-  ball={
-    x:200,y:395,
-    vx:(aimX-200)*0.025,
-    vy:1.8,
-    r:8,
-    inPipe:false
-  };
-
-  updateUI();
-  document.getElementById("fire").disabled=true;
-}
-
-function finishShot(index){
-  playing=false;
-  ball=null;
-  active=false;
-  pipeIndex=-1;
-
-  if(index>=0&&index<12){
-    setMessage(
-      "彈珠從第 "+(index+1)+" 號管道掉出！本次不計分。"
-    );
-  }else{
-    setMessage("彈珠掉出彈珠台！本次不計分。");
-  }
-
-  updateUI();
-
-  if(shots<=0){
-    setMessage(
-      document.getElementById("message").textContent+
-      " 遊戲結束！總分："+score
-    );
-    document.getElementById("start").disabled=true;
-  }else{
-    document.getElementById("start").disabled=false;
-    document.getElementById("fire").disabled=true;
-  }
-}
-
-function drawMachine(){
-  ctx.clearRect(0,0,400,570);
-
-  ctx.fillStyle="#0b2445";
-  ctx.fillRect(0,0,400,570);
-
-  ctx.strokeStyle="#193c62";
-  ctx.lineWidth=1;
-
-  for(let x=20;x<400;x+=40){
-    ctx.beginPath();
-    ctx.moveTo(x,0);
-    ctx.lineTo(x,570);
-    ctx.stroke();
-  }
-
-  ctx.fillStyle="#e8bd47";
-  ctx.font="bold 19px Arial";
-  ctx.textAlign="center";
-  ctx.fillText("★ PINBALL ★",200,30);
-
-  // 彈針
-  pins.forEach(p=>{
-    ctx.beginPath();
-    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-    ctx.fillStyle="#f2d16b";
-    ctx.shadowColor="#ffce48";
-    ctx.shadowBlur=5;
-    ctx.fill();
-    ctx.shadowBlur=0;
-  });
-
-  // 12 個獨立直立管道，底色連續
-  for(let i=0;i<12;i++){
-    const x=i*pipeWidth;
-    const center=x+pipeWidth/2;
-
-    ctx.fillStyle=lamps[i]?"#5a4820":"#142b43";
-    ctx.fillRect(x,pipeTop,pipeWidth,pipeBottom-pipeTop);
-
-    // 管道左右分隔線
-    ctx.strokeStyle="#e8c45d";
-    ctx.lineWidth=2;
-
-    ctx.beginPath();
-    ctx.moveTo(x+1,pipeTop);
-    ctx.lineTo(x+1,pipeBottom);
-    ctx.moveTo(x+pipeWidth-1,pipeTop);
-    ctx.lineTo(x+pipeWidth-1,pipeBottom);
-    ctx.stroke();
-
-    // 管道入口燈
-    ctx.beginPath();
-    ctx.arc(center,pipeTop+3,4,0,Math.PI*2);
-
-    ctx.fillStyle=lamps[i]?"#fff27a":"#596575";
-    ctx.shadowColor=lamps[i]?"#ffe45c":"transparent";
-    ctx.shadowBlur=lamps[i]?10:0;
-    ctx.fill();
-    ctx.shadowBlur=0;
-
-    ctx.fillStyle="white";
-    ctx.font="bold 12px Arial";
-    ctx.fillText(i+1,center,pipeBottom-12);
-  }
-
-  // 管道底部
-  ctx.strokeStyle="#e8c45d";
-  ctx.lineWidth=3;
-  ctx.beginPath();
-  ctx.moveTo(0,pipeBottom);
-  ctx.lineTo(400,pipeBottom);
-  ctx.stroke();
-
-  // 瞄準線
-  if(!playing&&active){
-    ctx.strokeStyle="#ffffff88";
-    ctx.setLineDash([5,5]);
-    ctx.beginPath();
-    ctx.moveTo(200,525);
-    ctx.lineTo(aimX,400);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  // 彈珠
-  if(ball){
-    ctx.beginPath();
-    ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
-    ctx.fillStyle="#ffffff";
-    ctx.shadowColor="#9deaff";
-    ctx.shadowBlur=14;
-    ctx.fill();
-    ctx.shadowBlur=0;
-  }
-
-  // 外框
-  ctx.strokeStyle="#d6a83e";
-  ctx.lineWidth=5;
-  ctx.strokeRect(5,5,390,560);
-}
-
-function physics(){
-  if(!playing||!ball)return;
-
-  if(!ball.inPipe){
-    ball.vy+=0.12;
-    ball.x+=ball.vx;
-    ball.y+=ball.vy;
-
-    // 左右牆壁
-    if(ball.x<15){
-      ball.x=15;
-      ball.vx=Math.abs(ball.vx)*.8;
-    }
-
-    if(ball.x>385){
-      ball.x=385;
-      ball.vx=-Math.abs(ball.vx)*.8;
-    }
-
-    // 彈針碰撞
-    pins.forEach(p=>{
-      const dx=ball.x-p.x;
-      const dy=ball.y-p.y;
-      const d=Math.hypot(dx,dy);
-
-      if(d<ball.r+p.r){
-        const nx=dx/(d||1);
-        const ny=dy/(d||1);
-
-        ball.x=p.x+nx*(ball.r+p.r);
-        ball.y=p.y+ny*(ball.r+p.r);
-
-        const dot=ball.vx*nx+ball.vy*ny;
-        ball.vx-=2*dot*nx;
-        ball.vy-=2*dot*ny;
-
-        ball.vx+=(Math.random()-.5)*1.5;
-        ball.vy*=.95;
-      }
-    }
-
-    // 彈珠進入管道
-    if(ball.vy>0&&ball.y+ball.r>=pipeTop){
-      pipeIndex=Math.max(
-        0,
-        Math.min(11,Math.floor(ball.x/pipeWidth))
-      );
-
-      ball.inPipe=true;
-      ball.x=pipeIndex*pipeWidth+pipeWidth/2;
-      ball.y=pipeTop+ball.r;
-      ball.vx=0;
-      ball.vy=3;
-    }
-
-  }else{
-    // 彈珠沿著管道往下掉
-    ball.y+=Math.min(ball.vy,5);
-
-    if(ball.y+ball.r>=pipeBottom){
-      finishShot(pipeIndex);
-      return;
-    }
-  }
-}
-
-function resetGame(){
-  score=0;
-  shots=10;
-  active=false;
-  playing=false;
-  ball=null;
-  target=-1;
-  pipeIndex=-1;
-  lamps=Array(12).fill(false);
-  aimX=200;
-
-  renderLamps();
-
-  document.getElementById("multiplier").textContent="—";
-
-  updateUI();
-
-  document.getElementById("start").disabled=false;
-  document.getElementById("fire").disabled=true;
-
-  setMessage("按下開始遊戲！");
-  drawMachine();
-}
-
-canvas.addEventListener("pointerdown",e=>{
-  if(!active||playing)return;
-
-  const rect=canvas.getBoundingClientRect();
-
-  aimX=(e.clientX-rect.left)*400/rect.width;
-  aimX=Math.max(20,Math.min(380,aimX));
-
-  drawMachine();
+const { Engine, Render, Runner, Bodies, Composite, Body, Events } = Matter;
+
+const WIDTH = 420, HEIGHT = 560;
+const engine = Engine.create();
+engine.gravity.y = 0.65; // 模擬機台傾斜的重力感
+
+const render = Render.create({
+  element: document.getElementById('game-container'),
+  engine: engine,
+  options: { width: WIDTH, height: HEIGHT, wireframes: false, background: '#1e2749' }
 });
 
-function loop(){
-  physics();
-  drawMachine();
-  requestAnimationFrame(loop);
+// 遊戲狀態
+let tickets = 0;
+let bet = 1;
+let currentMult = 2;
+let litSlots = [];
+let gameState = 'IDLE'; // IDLE, RUNNING_LIGHT, READY_TO_LAUNCH, BALL_IN_PLAY
+let currentBall = null;
+
+// 1. 建立外框與右側發射通道
+const wallOpt = { isStatic: true, render: { fillStyle: '#f9ed69' } };
+const walls = [
+  Bodies.rectangle(WIDTH/2, HEIGHT+10, WIDTH, 20, wallOpt), // 底
+  Bodies.rectangle(-10, HEIGHT/2, 20, HEIGHT, wallOpt),     // 左牆
+  Bodies.rectangle(WIDTH+10, HEIGHT/2, 20, HEIGHT, wallOpt),// 右牆
+  Bodies.rectangle(WIDTH-45, HEIGHT-180, 10, 360, wallOpt)  // 右側發射軌道內牆
+];
+
+// 頂部弧形導軌 (用多個小方塊拼出圓弧)
+for (let i = 0; i <= 18; i++) {
+  const angle = Math.PI + (Math.PI * i) / 18;
+  const x = WIDTH/2 + Math.cos(angle) * (WIDTH/2 - 10);
+  const y = 160 + Math.sin(angle) * 150;
+  walls.push(Bodies.rectangle(x, y, 40, 12, { isStatic: true, angle: angle + Math.PI/2, render: { fillStyle: '#f9ed69' } }));
 }
 
-renderLamps();
-updateUI();
-drawMachine();
-loop();
+// 2. 建立釘子陣列 (Pegs)
+const pegs = [];
+const pegOpt = { isStatic: true, restitution: 0.65, friction: 0.01, render: { fillStyle: '#ff2e63' } };
+const pegCoords = [, [180,100], [240,100], [300,120],
+, [150,170], [210,160], [270,170], [330,180],
+, [170,230], [230,230], [290,240],
+, [140,290], [200,290], [260,290], [320,300]
+];
+pegCoords.forEach(([x, y]) => pegs.push(Bodies.circle(x, y, 6, pegOpt)));
+
+// 3. 建立下方 12 條軌道 (黃色隔板 + 感應區)
+const slotCount = 12;
+const playWidth = WIDTH - 55; // 扣除右側發射道
+const slotWidth = playWidth / slotCount;
+const dividers = [];
+const sensors = [];
+
+for (let i = 0; i <= slotCount; i++) {
+  const x = i * slotWidth + 5;
+  // 隔板頂端加圓頭防卡珠
+  dividers.push(Bodies.rectangle(x, HEIGHT - 55, 5, 110, { isStatic: true, render: { fillStyle: '#f9ed69' } }));
+  dividers.push(Bodies.circle(x, HEIGHT - 110, 2.5, { isStatic: true, render: { fillStyle: '#f9ed69' } }));
+  
+  if (i < slotCount) {
+    const sensor = Bodies.rectangle(x + slotWidth/2, HEIGHT - 20, slotWidth - 6, 30, {
+      isStatic: true,
+      isSensor: true,
+      label: `SLOT_${i}`,
+      render: { fillStyle: '#333' }
+    });
+    sensors.push(sensor);
+  }
+}
+
+Composite.add(engine.world, [...walls, ...pegs, ...dividers, ...sensors]);
+
+// 4. 押注與跑燈邏輯
+const multRules = [
+  { mult: 2, lit: 5 }, { mult: 4, lit: 4 }, { mult: 6, lit: 3 }, { mult: 8, lit: 2 }, { mult: 10, lit: 1 }
+];
+
+document.getElementById('btn-bet').addEventListener('click', () => {
+  if (gameState !== 'IDLE' && gameState !== 'READY_TO_LAUNCH') return;
+  
+  if (gameState === 'READY_TO_LAUNCH') {
+    bet = (bet % 9) + 1;
+    document.getElementById('bet-display').innerText = String(bet).padStart(2, '0');
+    return;
+  }
+
+  gameState = 'RUNNING_LIGHT';
+  document.getElementById('btn-bet').disabled = true;
+  
+  // 重置軌道燈色
+  sensors.forEach(s => s.render.fillStyle = '#333');
+
+  let steps = 0;
+  const maxSteps = 15 + Math.floor(Math.random() * 10);
+  const interval = setInterval(() => {
+    document.querySelectorAll('.mult-light').forEach(el => el.classList.remove('active'));
+    const pick = multRules[steps % multRules.length];
+    document.getElementById(`m-${pick.mult}`).classList.add('active');
+    steps++;
+
+    if (steps > maxSteps) {
+      clearInterval(interval);
+      currentMult = pick.mult;
+      lightUpRandomSlots(pick.lit);
+      spawnBall();
+      gameState = 'READY_TO_LAUNCH';
+      document.getElementById('btn-bet').disabled = false;
+      document.getElementById('btn-bet').innerText = '增加押注 (1~9)';
+    }
+  }, 80);
+});
+
+function lightUpRandomSlots(count) {
+  litSlots = [];
+  while (litSlots.length < count) {
+    const r = Math.floor(Math.random() * slotCount);
+    if (!litSlots.includes(r)) litSlots.push(r);
+  }
+  litSlots.forEach(idx => {
+    sensors[idx].render.fillStyle = '#ff2e63'; // 點亮紅燈
+  });
+}
+
+function spawnBall() {
+  if (currentBall) Composite.remove(engine.world, currentBall);
+  currentBall = Bodies.circle(WIDTH - 22, HEIGHT - 30, 9, {
+    restitution: 0.5, friction: 0.002, density: 0.05, render: { fillStyle: '#e0e0e0' }
+  });
+  Composite.add(engine.world, currentBall);
+}
+
+// 5. 空白鍵拉桿蓄力發射
+let power = 0, charging = false;
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && gameState === 'READY_TO_LAUNCH' && !charging) {
+    charging = true;
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' && charging) {
+    charging = false;
+    gameState = 'BALL_IN_PLAY';
+    document.getElementById('btn-bet').disabled = true;
+    // 給予向上推力 + 微小隨機誤差
+    const launchVel = -16 - (power / 100) * 11 + (Math.random() * 0.8 - 0.4);
+    Body.setVelocity(currentBall, { x: 0, y: launchVel });
+    power = 0;
+    document.getElementById('power-bar').style.width = '0%';
+  }
+});
+
+setInterval(() => {
+  if (charging) {
+    power = Math.min(100, power + 3);
+    document.getElementById('power-bar').style.width = power + '%';
+  }
+}, 20);
+
+// 6. 進洞結算偵測
+Events.on(engine, 'collisionStart', (event) => {
+  event.pairs.forEach((pair) => {
+    const label = pair.bodyA.label.startsWith('SLOT_') ? pair.bodyA.label : 
+                  pair.bodyB.label.startsWith('SLOT_') ? pair.bodyB.label : null;
+    if (label && gameState === 'BALL_IN_PLAY') {
+      const slotIdx = parseInt(label.split('_')[1]);
+      gameState = 'IDLE';
+      document.getElementById('btn-bet').disabled = false;
+      document.getElementById('btn-bet').innerText = '1. 押注/啟動跑燈';
+      
+      if (litSlots.includes(slotIdx)) {
+        const won = bet * currentMult * 2; // 假設1倍=2張彩票
+        tickets += won;
+        document.getElementById('tickets').innerText = tickets;
+        setTimeout(() => alert(`🎉 中獎！掉入紅燈第 ${slotIdx+1} 軌，獲得 ${won} 張彩票！`), 100);
+      } else {
+        setTimeout(() => alert(`可惜！掉入第 ${slotIdx+1} 軌（未亮燈），再試一次！`), 100);
+      }
+      bet = 1;
+      document.getElementById('bet-display').innerText = '01';
+    }
+  });
+});
+
+Render.run(render);
+Runner.run(Runner.create(), engine);
 </script>
 </body>
 </html>
