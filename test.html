@@ -1,8 +1,27 @@
-  background:#050d1d;padding:12px;
-  border:3px solid #c99b30;border-radius:10px;
-  margin-bottom:12px;
+  <!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>歡樂彈珠機</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:15px;background:#071c3b;
+  color:white;font-family:Arial,sans-serif;text-align:center;
 }
-.panel strong{color:#ffdb52;font-size:22px}
+h1{color:#ffd34e;text-shadow:0 0 12px #ff9d00}
+.machine{
+  max-width:460px;margin:auto;background:#102e56;
+  border:7px solid #e7b83c;border-radius:22px;
+  padding:12px;box-shadow:0 0 20px #000;
+}
+.panel{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:5px;background:#050d1d;padding:12px;
+  border:3px solid #c99b30;border-radius:10px;margin-bottom:12px;
+}
+.panel strong{display:block;color:#ffdb52;font-size:22px;margin-top:4px}
 .lamps{
   display:grid;grid-template-columns:repeat(12,1fr);
   gap:2px;margin:12px 0;
@@ -26,34 +45,29 @@ button{
   margin:7px;background:#d82e24;color:white;
   font-size:17px;font-weight:bold;cursor:pointer;
 }
-button:disabled{opacity:.4}
+button:disabled{opacity:.4;cursor:not-allowed}
 .message{color:#ffdf6c;min-height:28px;margin:10px}
 .hint{font-size:13px;color:#c5d3e7}
 </style>
 </head>
 <body>
-
 <h1>★ 歡樂彈珠機 ★</h1>
 
 <div class="machine">
   <div class="panel">
-    <div>剩餘次數<br><strong id="shots">10</strong></div>
-    <div>遊戲分數<br><strong id="score">0</strong></div>
+    <div>剩餘次數<strong id="shots">10</strong></div>
+    <div>遊戲分數<strong id="score">0</strong></div>
+    <div>本局倍率<strong id="multiplier">—</strong></div>
   </div>
 
   <div class="lamps" id="lamps"></div>
-
   <canvas id="game" width="400" height="570"></canvas>
 
-  <div class="message" id="message">
-    按下開始遊戲！
-  </div>
-
+  <div class="message" id="message">按下開始遊戲！</div>
   <button id="start" onclick="startGame()">開始遊戲</button>
   <button id="fire" onclick="fireBall()" disabled>發射彈珠</button>
   <button onclick="resetGame()">重新開始</button>
-
-  <p class="hint">點擊畫面左右選擇發射方向，再按發射彈珠。</p>
+  <p class="hint">先點擊彈珠台選擇方向，再按「發射彈珠」。彈珠會落入下方 12 個獨立管道。</p>
 </div>
 
 <script>
@@ -71,6 +85,11 @@ let ball=null;
 let target=-1;
 let lamps=Array(12).fill(false);
 let aimX=200;
+let pipeIndex=-1;
+
+const pipeTop=425;
+const pipeBottom=550;
+const pipeWidth=400/12;
 
 const pins=[];
 for(let y=65;y<390;y+=43){
@@ -84,25 +103,28 @@ for(let y=65;y<390;y+=43){
 }
 
 function chooseTarget(){
-  target=Math.floor(Math.random()*5);
+  target=Math.floor(Math.random()*multipliers.length);
   lamps=Array(12).fill(false);
 
-  let indices=Array.from({length:12},(_,i)=>i);
-  indices.sort(()=>Math.random()-.5);
+  const indices=Array.from({length:12},(_,i)=>i);
+  for(let i=indices.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [indices[i],indices[j]]=[indices[j],indices[i]];
+  }
 
   for(let i=0;i<lampCounts[target];i++){
     lamps[indices[i]]=true;
   }
 
   renderLamps();
+  document.getElementById("multiplier").textContent=
+    multipliers[target]+"×";
 }
 
 function renderLamps(){
   document.getElementById("lamps").innerHTML=
     lamps.map((on,i)=>`
-      <div class="lamp ${on?"on":""}">
-        ${i+1}
-      </div>
+      <div class="lamp ${on?"on":""}">${i+1}</div>
     `).join("");
 }
 
@@ -120,10 +142,14 @@ function startGame(){
 
   active=true;
   chooseTarget();
-  setMessage("目標燈號已亮起！瞄準後發射。");
+  pipeIndex=-1;
+
+  setMessage("本局倍率已決定！選擇方向後發射。");
 
   document.getElementById("start").disabled=true;
   document.getElementById("fire").disabled=false;
+
+  drawMachine();
 }
 
 function fireBall(){
@@ -131,12 +157,14 @@ function fireBall(){
 
   shots--;
   playing=true;
+  pipeIndex=-1;
 
   ball={
     x:200,y:525,
     vx:(aimX-200)*0.025,
     vy:-8,
-    r:8
+    r:8,
+    inPipe:false
   };
 
   updateUI();
@@ -147,13 +175,14 @@ function finishShot(index){
   playing=false;
   ball=null;
   active=false;
+  pipeIndex=-1;
 
-  if(index>=0&&index<12&&lamps[index]){
-    const points=100*multipliers[target];
-    score+=points;
-    setMessage("命中亮燈管道！獲得 "+points+" 分！");
+  if(index>=0&&index<12){
+    setMessage(
+      "彈珠從第 "+(index+1)+" 號管道掉出！本次不計分。"
+    );
   }else{
-    setMessage("沒有命中亮燈管道，本次沒有得分。");
+    setMessage("彈珠掉出彈珠台！本次不計分。");
   }
 
   updateUI();
@@ -161,7 +190,7 @@ function finishShot(index){
   if(shots<=0){
     setMessage(
       document.getElementById("message").textContent+
-      " 遊戲結束！總分："+score
+      " 遊戲結束！"
     );
     document.getElementById("start").disabled=true;
   }else{
@@ -173,7 +202,6 @@ function finishShot(index){
 function drawMachine(){
   ctx.clearRect(0,0,400,570);
 
-  // 背景
   ctx.fillStyle="#0b2445";
   ctx.fillRect(0,0,400,570);
 
@@ -203,55 +231,48 @@ function drawMachine(){
     ctx.shadowBlur=0;
   });
 
-  // 12個管道
-  const colors=[
-    "#f04435","#f4cb39","#37d56a",
-    "#4d9fff","#e8a4ff"
-  ];
-
-  const pipeWidth=400/12;
-
+  // 12 個獨立直立管道
   for(let i=0;i<12;i++){
     const x=i*pipeWidth;
+    const center=x+pipeWidth/2;
 
-    ctx.fillStyle=lamps[i]
-      ?colors[target%5]
-      :"#27394c";
+    ctx.fillStyle=lamps[i]?"#5a4820":"#142b43";
+    ctx.fillRect(
+      x+2,pipeTop,pipeWidth-4,pipeBottom-pipeTop
+    );
 
-    ctx.fillRect(x+1,435,pipeWidth-2,65);
-
-    ctx.strokeStyle="#f5d36b";
+    ctx.strokeStyle="#e8c45d";
     ctx.lineWidth=2;
-    ctx.strokeRect(x+1,435,pipeWidth-2,65);
+
+    ctx.beginPath();
+    ctx.moveTo(x+1,pipeTop);
+    ctx.lineTo(x+1,pipeBottom);
+    ctx.moveTo(x+pipeWidth-1,pipeTop);
+    ctx.lineTo(x+pipeWidth-1,pipeBottom);
+    ctx.stroke();
+
+    // 管道入口燈
+    ctx.beginPath();
+    ctx.arc(center,pipeTop+3,4,0,Math.PI*2);
+
+    ctx.fillStyle=lamps[i]?"#fff27a":"#596575";
+    ctx.shadowColor=lamps[i]?"#ffe45c":"transparent";
+    ctx.shadowBlur=lamps[i]?10:0;
+    ctx.fill();
+    ctx.shadowBlur=0;
 
     ctx.fillStyle="white";
-    ctx.font="bold 13px Arial";
-    ctx.fillText(i+1,x+pipeWidth/2,475);
-
-    if(lamps[i]){
-      ctx.beginPath();
-      ctx.arc(x+pipeWidth/2,440,4,0,Math.PI*2);
-      ctx.fillStyle="#fff7b0";
-      ctx.fill();
-    }
+    ctx.font="bold 12px Arial";
+    ctx.fillText(i+1,center,pipeBottom-12);
   }
 
-  // 管道分隔延伸
-  ctx.strokeStyle="#e4bd58";
-  ctx.lineWidth=2;
-
-  for(let i=0;i<=12;i++){
-    const x=i*pipeWidth;
-    ctx.beginPath();
-    ctx.moveTo(x,500);
-    ctx.lineTo(x,535);
-    ctx.stroke();
-  }
-
-  // 發射區
-  ctx.fillStyle="#c7a044";
-  ctx.fillRect(365,70,15,350);
-  ctx.fillRect(370,500,10,55);
+  // 管道底部
+  ctx.strokeStyle="#e8c45d";
+  ctx.lineWidth=3;
+  ctx.beginPath();
+  ctx.moveTo(0,pipeBottom);
+  ctx.lineTo(400,pipeBottom);
+  ctx.stroke();
 
   // 瞄準線
   if(!playing&&active){
@@ -284,55 +305,66 @@ function drawMachine(){
 function physics(){
   if(!playing||!ball)return;
 
-  ball.vy+=0.12;
-  ball.x+=ball.vx;
-  ball.y+=ball.vy;
+  if(!ball.inPipe){
+    ball.vy+=0.12;
+    ball.x+=ball.vx;
+    ball.y+=ball.vy;
 
-  // 左右牆壁
-  if(ball.x<15){
-    ball.x=15;
-    ball.vx=Math.abs(ball.vx)*.8;
-  }
-
-  if(ball.x>385){
-    ball.x=385;
-    ball.vx=-Math.abs(ball.vx)*.8;
-  }
-
-  // 彈針碰撞
-  pins.forEach(p=>{
-    const dx=ball.x-p.x;
-    const dy=ball.y-p.y;
-    const d=Math.hypot(dx,dy);
-
-    if(d<ball.r+p.r){
-      const nx=dx/(d||1);
-      const ny=dy/(d||1);
-
-      ball.x=p.x+nx*(ball.r+p.r);
-      ball.y=p.y+ny*(ball.r+p.r);
-
-      const dot=ball.vx*nx+ball.vy*ny;
-      ball.vx-=2*dot*nx;
-      ball.vy-=2*dot*ny;
-
-      ball.vx+=(Math.random()-.5)*1.5;
-      ball.vy*=.95;
+    // 左右牆壁
+    if(ball.x<15){
+      ball.x=15;
+      ball.vx=Math.abs(ball.vx)*.8;
     }
-  });
 
-  // 落入12個管道
-  if(ball.y>=435){
-    const index=Math.max(
-      0,
-      Math.min(11,Math.floor(ball.x/(400/12)))
-    );
-    finishShot(index);
-    return;
-  }
+    if(ball.x>385){
+      ball.x=385;
+      ball.vx=-Math.abs(ball.vx)*.8;
+    }
 
-  if(ball.y>565){
-    finishShot(-1);
+    // 彈針碰撞
+    pins.forEach(p=>{
+      const dx=ball.x-p.x;
+      const dy=ball.y-p.y;
+      const d=Math.hypot(dx,dy);
+
+      if(d<ball.r+p.r){
+        const nx=dx/(d||1);
+        const ny=dy/(d||1);
+
+        ball.x=p.x+nx*(ball.r+p.r);
+        ball.y=p.y+ny*(ball.r+p.r);
+
+        const dot=ball.vx*nx+ball.vy*ny;
+        ball.vx-=2*dot*nx;
+        ball.vy-=2*dot*ny;
+
+        ball.vx+=(Math.random()-.5)*1.5;
+        ball.vy*=.95;
+      }
+    }
+
+    // 進入獨立管道
+    if(ball.y+ball.r>=pipeTop){
+      pipeIndex=Math.max(
+        0,
+        Math.min(11,Math.floor(ball.x/pipeWidth))
+      );
+
+      ball.inPipe=true;
+      ball.x=pipeIndex*pipeWidth+pipeWidth/2;
+      ball.y=pipeTop+ball.r;
+      ball.vx=0;
+      ball.vy=3;
+    }
+
+  }else{
+    // 沿著管道往下掉
+    ball.y+=Math.min(ball.vy,5);
+
+    if(ball.y+ball.r>=pipeBottom){
+      finishShot(pipeIndex);
+      return;
+    }
   }
 }
 
@@ -343,10 +375,14 @@ function resetGame(){
   playing=false;
   ball=null;
   target=-1;
+  pipeIndex=-1;
   lamps=Array(12).fill(false);
   aimX=200;
 
   renderLamps();
+
+  document.getElementById("multiplier").textContent="—";
+
   updateUI();
 
   document.getElementById("start").disabled=false;
@@ -360,6 +396,7 @@ canvas.addEventListener("pointerdown",e=>{
   if(!active||playing)return;
 
   const rect=canvas.getBoundingClientRect();
+
   aimX=(e.clientX-rect.left)*400/rect.width;
   aimX=Math.max(20,Math.min(380,aimX));
 
@@ -377,6 +414,5 @@ updateUI();
 drawMachine();
 loop();
 </script>
-
 </body>
 </html>
