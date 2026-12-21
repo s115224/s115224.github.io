@@ -44,10 +44,14 @@ canvas{
   padding:8px 0;border-radius:5px;
   background:#263344;color:#8995a8;font-size:11px;
 }
-.lamp.on{background:#ffdc39;color:#5b2300;box-shadow:0 0 10px #ffe45c}
+.lamp.on{
+  background:#ff3030;color:white;
+  box-shadow:0 0 10px #ff3030;
+}
 </style>
 </head>
 <body>
+
 <h1>★ 歡樂倍率彈珠台 ★</h1>
 
 <div class="machine">
@@ -80,6 +84,7 @@ canvas{
   <div class="message" id="message">選擇彈珠數量，按開始遊戲！</div>
   <button id="fire" disabled>按住蓄力／放開發射</button>
   <button id="reset">重新開始</button>
+
   <p class="hint">電腦：按住空白鍵蓄力，放開發射。手機：長按發射按鈕。</p>
   <p class="hint">命中紅色亮燈管道即可獲得倍率彩票。彩票是虛擬遊戲點數，沒有現金價值。</p>
 </div>
@@ -95,27 +100,36 @@ let score=0,remaining=0,selected=0;
 let mult=2,target=0,lamps=[];
 let active=false,ball=null,aimX=200;
 let charging=false,power=0,chargeTimer=null;
-let wins=0,roundHits=0;
+let wins=0;
 
 const pins=[];
 for(let y=60;y<405;y+=38){
   for(let x=22;x<390;x+=32){
-    pins.push({x:x+(Math.floor(y/38)%2)*16,y,r:4});
+    pins.push({
+      x:x+(Math.floor(y/38)%2)*16,
+      y,r:4
+    });
   }
 }
 
 const $=id=>document.getElementById(id);
-function message(t){$("message").textContent=t}
+
+function message(t){
+  $("message").textContent=t;
+}
+
 function ui(){
   $("score").textContent=score;
   $("remaining").textContent=remaining;
   $("mult").textContent=active?mult+"×":"—";
 }
+
 function drawLamps(){
   $("lamps").innerHTML=lamps.map((v,i)=>
     `<div class="lamp ${v?"on":""}">${i+1}</div>`
   ).join("");
 }
+
 function chooseTarget(){
   mult=multipliers[Math.floor(Math.random()*5)];
   target=Math.floor(Math.random()*12);
@@ -123,11 +137,12 @@ function chooseTarget(){
   lamps[target]=true;
   drawLamps();
 }
+
 function start(){
   if(active)return;
   selected=Number($("count").value);
   remaining=selected;
-  wins=0;roundHits=0;
+  wins=0;
   active=true;
   chooseTarget();
   ball=null;
@@ -136,104 +151,172 @@ function start(){
   message("倍率 "+mult+"×！準備發射第一顆彈珠。");
   ui();
 }
+
 function spawn(){
-  ball={x:200,y:395,vx:0,vy:0,r:8,inPipe:false};
+  if(!active||ball)return;
+
+  // 修改：彈珠從上方開始
+  ball={
+    x:200,
+    y:80,
+    vx:0,
+    vy:0,
+    r:8,
+    inPipe:false
+  };
+
   $("fire").disabled=false;
   message("按住發射按鈕蓄力，放開即可發射。");
 }
+
 function beginCharge(){
   if(!active||!ball||ball.vy!==0||charging)return;
-  charging=true;power=0;
+
+  charging=true;
+  power=0;
+
   chargeTimer=setInterval(()=>{
     power=Math.min(100,power+2);
     $("fire").textContent="蓄力 "+power+"%";
   },25);
 }
+
 function releaseCharge(){
   if(!charging)return;
-  charging=false;clearInterval(chargeTimer);
+
+  charging=false;
+  clearInterval(chargeTimer);
+
   if(ball&&ball.vy===0){
     ball.vy=2+power/30;
     ball.vx=(aimX-200)*.015+(Math.random()-.5)*1.2;
     message("彈珠發射中！");
   }
+
   power=0;
   $("fire").textContent="按住蓄力／放開發射";
 }
+
 $("fire").addEventListener("pointerdown",e=>{
-  e.preventDefault();beginCharge();
+  e.preventDefault();
+  beginCharge();
 });
+
 ["pointerup","pointerleave","pointercancel"].forEach(ev=>
   $("fire").addEventListener(ev,releaseCharge)
 );
+
 document.addEventListener("keydown",e=>{
-  if(e.code==="Space"){e.preventDefault();if(!e.repeat)beginCharge()}
+  if(e.code==="Space"){
+    e.preventDefault();
+    if(!e.repeat)beginCharge();
+  }
 });
+
 document.addEventListener("keyup",e=>{
-  if(e.code==="Space"){e.preventDefault();releaseCharge()}
+  if(e.code==="Space"){
+    e.preventDefault();
+    releaseCharge();
+  }
 });
 
 function nextBall(){
   remaining--;
   ball=null;
   ui();
+
   if(remaining>0){
     setTimeout(spawn,500);
   }else{
     active=false;
     score+=wins*mult;
     ui();
-    message("本局結束！命中 "+wins+" 顆，獲得 "+wins+" × "+mult+" = "+(wins*mult)+" 張虛擬彩票！");
+    message(
+      "本局結束！命中 "+wins+" 顆，獲得 "+
+      wins+" × "+mult+" = "+(wins*mult)+
+      " 張虛擬彩票！"
+    );
     $("start").disabled=false;
     $("fire").disabled=true;
   }
 }
+
 function hitPipe(index){
   if(!ball)return;
+
   if(index===target){
     wins++;
     message("🎉 命中亮燈管道！獲得一次倍率！");
   }else{
     message("進入第 "+(index+1)+" 號管道！");
   }
+
   nextBall();
 }
+
 function draw(){
   ctx.clearRect(0,0,W,H);
-  ctx.fillStyle="#0b2445";ctx.fillRect(0,0,W,H);
-  ctx.fillStyle="#e8bd47";ctx.font="bold 19px Arial";
-  ctx.textAlign="center";ctx.fillText("★ PINBALL ★",200,30);
+  ctx.fillStyle="#0b2445";
+  ctx.fillRect(0,0,W,H);
 
+  ctx.fillStyle="#e8bd47";
+  ctx.font="bold 19px Arial";
+  ctx.textAlign="center";
+  ctx.fillText("★ PINBALL ★",200,30);
+
+  // 釘子
   pins.forEach(p=>{
-    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-    ctx.fillStyle="#f2d16b";ctx.shadowColor="#ffce48";
-    ctx.shadowBlur=5;ctx.fill();ctx.shadowBlur=0;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle="#f2d16b";
+    ctx.shadowColor="#ffce48";
+    ctx.shadowBlur=5;
+    ctx.fill();
+    ctx.shadowBlur=0;
   });
 
+  // 12個管道
   for(let i=0;i<12;i++){
     let x=i*pw;
-    ctx.fillStyle=lamps[i]?"#665321":"#142b43";
+
+    ctx.fillStyle=lamps[i]?"#8a2929":"#142b43";
     ctx.fillRect(x,TOP,pw,BOTTOM-TOP);
-    ctx.strokeStyle="#e8c45d";ctx.lineWidth=2;
+
+    ctx.strokeStyle="#e8c45d";
+    ctx.lineWidth=2;
     ctx.strokeRect(x,TOP,pw,BOTTOM-TOP);
-    ctx.fillStyle="white";ctx.font="bold 12px Arial";
+
+    ctx.fillStyle="white";
+    ctx.font="bold 12px Arial";
     ctx.fillText(i+1,x+pw/2,BOTTOM-12);
+
     if(lamps[i]){
-      ctx.beginPath();ctx.arc(x+pw/2,TOP+8,5,0,Math.PI*2);
-      ctx.fillStyle="#fff27a";ctx.shadowColor="#ffe45c";
-      ctx.shadowBlur=12;ctx.fill();ctx.shadowBlur=0;
+      ctx.beginPath();
+      ctx.arc(x+pw/2,TOP+8,5,0,Math.PI*2);
+      ctx.fillStyle="#ff3030";
+      ctx.shadowColor="#ff3030";
+      ctx.shadowBlur=12;
+      ctx.fill();
+      ctx.shadowBlur=0;
     }
   }
 
+  // 彈珠
   if(ball){
-    ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
-    ctx.fillStyle="white";ctx.shadowColor="#9deaff";
-    ctx.shadowBlur=14;ctx.fill();ctx.shadowBlur=0;
+    ctx.beginPath();
+    ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
+    ctx.fillStyle="white";
+    ctx.shadowColor="#9deaff";
+    ctx.shadowBlur=14;
+    ctx.fill();
+    ctx.shadowBlur=0;
   }
 
-  ctx.strokeStyle="#d6a83e";ctx.lineWidth=5;
+  ctx.strokeStyle="#d6a83e";
+  ctx.lineWidth=5;
   ctx.strokeRect(5,5,390,560);
 }
+
 function physics(){
   if(!active||!ball||ball.vy===0)return;
 
@@ -242,16 +325,28 @@ function physics(){
     ball.x+=ball.vx;
     ball.y+=ball.vy;
 
-    if(ball.x<15){ball.x=15;ball.vx=Math.abs(ball.vx)*.8}
-    if(ball.x>385){ball.x=385;ball.vx=-Math.abs(ball.vx)*.8}
+    if(ball.x<15){
+      ball.x=15;
+      ball.vx=Math.abs(ball.vx)*.8;
+    }
+
+    if(ball.x>385){
+      ball.x=385;
+      ball.vx=-Math.abs(ball.vx)*.8;
+    }
 
     pins.forEach(p=>{
-      let dx=ball.x-p.x,dy=ball.y-p.y;
+      let dx=ball.x-p.x;
+      let dy=ball.y-p.y;
       let d=Math.hypot(dx,dy);
+
       if(d<ball.r+p.r){
-        let nx=dx/(d||1),ny=dy/(d||1);
+        let nx=dx/(d||1);
+        let ny=dy/(d||1);
+
         ball.x=p.x+nx*(ball.r+p.r);
         ball.y=p.y+ny*(ball.r+p.r);
+
         let dot=ball.vx*nx+ball.vy*ny;
         ball.vx-=2*dot*nx;
         ball.vy-=2*dot*ny;
@@ -260,39 +355,73 @@ function physics(){
     });
 
     if(ball.y+ball.r>=TOP&&ball.vy>0){
-      let index=Math.max(0,Math.min(11,Math.floor(ball.x/pw)));
+      let index=Math.max(
+        0,Math.min(11,Math.floor(ball.x/pw))
+      );
+
       ball.inPipe=true;
       ball.pipeIndex=index;
       ball.x=index*pw+pw/2;
       ball.y=TOP+ball.r;
-      ball.vx=0;ball.vy=4;
+      ball.vx=0;
+      ball.vy=4;
     }
+
     if(ball.y>H+20)nextBall();
+
   }else{
     ball.y+=ball.vy;
-    if(ball.y+ball.r>=BOTTOM)hitPipe(ball.pipeIndex);
+
+    if(ball.y+ball.r>=BOTTOM){
+      hitPipe(ball.pipeIndex);
+    }
   }
 }
+
 function loop(){
-  physics();draw();requestAnimationFrame(loop);
+  physics();
+  draw();
+  requestAnimationFrame(loop);
 }
+
 canvas.addEventListener("pointerdown",e=>{
-  if(!active||ball&&ball.vy!==0)return;
+  if(!active||(ball&&ball.vy!==0))return;
+
   const rect=canvas.getBoundingClientRect();
-  aimX=Math.max(20,Math.min(380,(e.clientX-rect.left)*W/rect.width));
+  aimX=Math.max(
+    20,
+    Math.min(380,(e.clientX-rect.left)*W/rect.width)
+  );
 });
+
 $("start").onclick=()=>{
   start();
   if(active)spawn();
 };
+
 $("reset").onclick=()=>{
-  active=false;ball=null;remaining=0;wins=0;
-  $("start").disabled=false;$("fire").disabled=true;
-  lamps=Array(12).fill(false);drawLamps();
+  active=false;
+  ball=null;
+  remaining=0;
+  wins=0;
+  charging=false;
+  clearInterval(chargeTimer);
+  power=0;
+
+  $("fire").textContent="按住蓄力／放開發射";
+  $("start").disabled=false;
+  $("fire").disabled=true;
+
+  lamps=Array(12).fill(false);
+  drawLamps();
+
   message("已重新開始，請選擇彈珠數量。");
   ui();
 };
-drawLamps();ui();loop();
+
+drawLamps();
+ui();
+loop();
 </script>
 </body>
 </html>
