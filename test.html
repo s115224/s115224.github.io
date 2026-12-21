@@ -1,4 +1,4 @@
-  <!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
@@ -51,6 +51,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </style>
 </head>
 <body>
+
 <h1>★ 歡樂彈珠機 ★</h1>
 
 <div class="machine">
@@ -64,9 +65,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <canvas id="game" width="400" height="570"></canvas>
 
   <div class="message" id="message">按下開始遊戲！</div>
+
   <button id="start" onclick="startGame()">開始遊戲</button>
   <button id="fire" onclick="fireBall()" disabled>發射彈珠</button>
   <button onclick="resetGame()">重新開始</button>
+
   <p class="hint">先點擊彈珠台選擇方向，再按「發射彈珠」。彈珠會落入下方 12 個獨立管道。</p>
 </div>
 
@@ -107,6 +110,7 @@ function chooseTarget(){
   lamps=Array(12).fill(false);
 
   const indices=Array.from({length:12},(_,i)=>i);
+
   for(let i=indices.length-1;i>0;i--){
     const j=Math.floor(Math.random()*(i+1));
     [indices[i],indices[j]]=[indices[j],indices[i]];
@@ -160,9 +164,9 @@ function fireBall(){
   pipeIndex=-1;
 
   ball={
-    x:200,y:525,
+    x:200,y:395,
     vx:(aimX-200)*0.025,
-    vy:-8,
+    vy:1.8,
     r:8,
     inPipe:false
   };
@@ -190,7 +194,7 @@ function finishShot(index){
   if(shots<=0){
     setMessage(
       document.getElementById("message").textContent+
-      " 遊戲結束！"
+      " 遊戲結束！總分："+score
     );
     document.getElementById("start").disabled=true;
   }else{
@@ -231,16 +235,15 @@ function drawMachine(){
     ctx.shadowBlur=0;
   });
 
-  // 12 個獨立直立管道
+  // 12 個獨立直立管道，底色連續
   for(let i=0;i<12;i++){
     const x=i*pipeWidth;
     const center=x+pipeWidth/2;
 
     ctx.fillStyle=lamps[i]?"#5a4820":"#142b43";
-    ctx.fillRect(
-      x+2,pipeTop,pipeWidth-4,pipeBottom-pipeTop
-    );
+    ctx.fillRect(x,pipeTop,pipeWidth,pipeBottom-pipeTop);
 
+    // 管道左右分隔線
     ctx.strokeStyle="#e8c45d";
     ctx.lineWidth=2;
 
@@ -343,8 +346,8 @@ function physics(){
       }
     }
 
-    // 進入獨立管道
-    if(ball.y+ball.r>=pipeTop){
+    // 彈珠進入管道
+    if(ball.vy>0&&ball.y+ball.r>=pipeTop){
       pipeIndex=Math.max(
         0,
         Math.min(11,Math.floor(ball.x/pipeWidth))
@@ -358,7 +361,7 @@ function physics(){
     }
 
   }else{
-    // 沿著管道往下掉
+    // 彈珠沿著管道往下掉
     ball.y+=Math.min(ball.vy,5);
 
     if(ball.y+ball.r>=pipeBottom){
