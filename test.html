@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星光彈珠台</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #100e25;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+h1 {
+  color: #ffd86b;
+  text-shadow: 0 0 15px #ff9d42;
+  margin: 20px 0 5px;
+}
+p { color: #c9c4e8; margin: 8px; }
+.info {
+  display: flex;
+  gap: 35px;
+  margin: 12px;
+  font-size: 18px;
+}
+.info span { color: #ffd86b; }
+canvas {
+  width: min(92vw, 400px);
+  height: auto;
+  border: 3px solid #b69cff;
+  border-radius: 18px;
+  background: #17143b;
+  box-shadow: 0 0 25px #865aff77;
+}
+button {
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 25px;
+  margin: 12px 5px;
+  background: #9a70ff;
+  color: white;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+}
+button:active { transform: scale(.94); }
+.controls {
+  display: flex;
+  gap: 30px;
+}
+.controls button {
+  width: 115px;
+  background: #ff8cba;
+}
+</style>
+</head>
+<body>
+
+<h1>✨ 星光彈珠台 ✨</h1>
+<p>讓彈珠在星空中跳躍吧！</p>
+
+<div class="info">
+  <div>分數：<span id="score">0</span></div>
+  <div>剩餘球數：<span id="lives">3</span></div>
+</div>
+
+<canvas id="game" width="400" height="650"></canvas>
+
+<button onclick="launch()">🚀 發射彈珠</button>
+
+<div class="controls">
+  <button id="left">◀ 左彈板</button>
+  <button id="right">右彈板 ▶</button>
+</div>
+
+<button onclick="restart()">重新開始</button>
+<p>鍵盤操作：A / ← 左彈板　D / → 右彈板　空白鍵發射</p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let score = 0;
+let lives = 3;
+let running = true;
+let ball = null;
+let leftOn = false;
+let rightOn = false;
+let leftAngle = 0;
+let rightAngle = 0;
+
+const bumpers = [
+  {x:120,y:180,r:25},
+  {x:280,y:180,r:25},
+  {x:200,y:290,r:30},
+  {x:105,y:380,r:23},
+  {x:295,y:380,r:23}
+];
+
+function newBall() {
+  ball = {
+    x:350, y:550,
+    vx:0, vy:0,
+    r:9,
+    launched:false
+  };
+}
+
+function launch() {
+  if (!running || !ball || ball.launched) return;
+  ball.launched = true;
+  ball.vx = -3.5;
+  ball.vy = -9.5;
+}
+
+function restart() {
+  score = 0;
+  lives = 3;
+  running = true;
+  newBall();
+  updateInfo();
+}
+
+function updateInfo() {
+  document.getElementById("score").textContent = score;
+  document.getElementById("lives").textContent = lives;
+}
+
+function circle(x,y,r,color,glow) {
+  ctx.save();
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = glow;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0,0,400,650);
+
+  // 背景星星
+  for(let i=0;i<35;i++){
+    let x=(i*83+30)%390;
+    let y=(i*137+20)%640;
+    circle(x,y,1.5,"#ffffff","#ffffff");
+  }
+
+  // 外框
+  ctx.strokeStyle="#b69cff";
+  ctx.lineWidth=6;
+  ctx.strokeRect(12,12,376,626);
+
+  // 障礙物
+  bumpers.forEach(b=>{
+    circle(b.x,b.y,b.r,"#ff75bd","#ff50bb");
+    circle(b.x,b.y,9,"#fff2a8","#fff2a8");
+  });
+
+  // 彈板
+  drawFlipper(120,560,leftAngle,"#63e9ff");
+  drawFlipper(280,560,rightAngle,"#ff83bd");
+
+  // 發射區
+  ctx.fillStyle="#ffd86b";
+  ctx.fillRect(365,480,7,150);
+
+  // 彈珠
+  if(ball){
+    circle(ball.x,ball.y,ball.r,"#ffffff","#8eeaff");
+    circle(ball.x-3,ball.y-3,3,"#b9f6ff","#ffffff");
+  }
+
+  if(!running){
+    ctx.fillStyle="rgba(0,0,0,.7)";
+    ctx.fillRect(30,260,340,110);
+    ctx.fillStyle="#ffd86b";
+    ctx.font="bold 32px Arial";
+    ctx.textAlign="center";
+    ctx.fillText("遊戲結束！",200,310);
+    ctx.font="20px Arial";
+    ctx.fillText("點擊重新開始",200,345);
+  }
+}
+
+function drawFlipper(x,y,angle,color){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+  ctx.fillStyle=color;
+  ctx.shadowColor=color;
+  ctx.shadowBlur=15;
+  ctx.beginPath();
+  ctx.roundRect(-48,-9,96,18,9);
+  ctx.fill();
+  ctx.restore();
+}
+
+function collideFlipper(x,y,angle){
+  const length=48;
+  const ax=x-length*Math.cos(angle);
+  const ay=y-length*Math.sin(angle);
+  const bx=x+length*Math.cos(angle);
+  const by=y+length*Math.sin(angle);
+
+  const dx=bx-ax;
+  const dy=by-ay;
+  const t=Math.max(0,Math.min(1,
+    ((ball.x-ax)*dx+(ball.y-ay)*dy)/(dx*dx+dy*dy)
+  ));
+
+  const px=ax+t*dx;
+  const py=ay+t*dy;
+  const dist=Math.hypot(ball.x-px,ball.y-py);
+
+  if(dist<ball.r+8){
+    const nx=(ball.x-px)/(dist||1);
+    const ny=(ball.y-py)/(dist||1);
+    ball.x=px+nx*(ball.r+9);
+    ball.y=py+ny*(ball.r+9);
+    ball.vx+=nx*3;
+    ball.vy-=7;
+    score+=10;
+    updateInfo();
+  }
+}
+
+function update(){
+  if(!running || !ball) return;
+
+  leftAngle += ((leftOn ? -0.65 : 0.35)-leftAngle)*0.25;
+  rightAngle += ((rightOn ? 0.65 : -0.35)-rightAngle)*0.25;
+
+  if(!ball.launched) {
+    draw();
+    return;
+  }
+
+  ball.vy+=0.18;
+  ball.x+=ball.vx;
+  ball.y+=ball.vy;
+
+  // 左右牆壁
+  if(ball.x<25){
+    ball.x=25;
+    ball.vx=Math.abs(ball.vx)*0.85;
+  }
+  if(ball.x>375){
+    ball.x=375;
+    ball.vx=-Math.abs(ball.vx)*0.85;
+  }
+
+  // 上方牆壁
+  if(ball.y<25){
+    ball.y=25;
+    ball.vy=Math.abs(ball.vy)*0.85;
+  }
+
+  // 撞擊圓形障礙物
+  bumpers.forEach(b=>{
+    let dx=ball.x-b.x;
+    let dy=ball.y-b.y;
+    let d=Math.hypot(dx,dy);
+    if(d<ball.r+b.r){
+      let nx=dx/(d||1);
+      let ny=dy/(d||1);
+      ball.x=b.x+nx*(ball.r+b.r);
+      ball.y=b.y+ny*(ball.r+b.r);
+      let dot=ball.vx*nx+ball.vy*ny;
+      ball.vx-=2*dot*nx;
+      ball.vy-=2*dot*ny;
+      ball.vx*=1.1;
+      ball.vy*=1.1;
+      score+=50;
+      updateInfo();
+    }
+  });
+
+  // 彈板碰撞
+  collideFlipper(120,560,leftAngle);
+  collideFlipper(280,560,rightAngle);
+
+  // 掉出遊戲區
+  if(ball.y>660){
+    lives--;
+    updateInfo();
+    if(lives<=0){
+      running=false;
+    }else{
+      newBall();
+    }
+  }
+
+  draw();
+}
+
+function setControl(side,value){
+  if(side==="left") leftOn=value;
+  else rightOn=value;
+}
+
+["left","right"].forEach(side=>{
+  const btn=document.getElementById(side);
+  btn.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    setControl(side,true);
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(event=>{
+    btn.addEventListener(event,()=>setControl(side,false));
+  });
+});
+
+document.addEventListener("keydown",e=>{
+  if(e.code==="ArrowLeft"||e.code==="KeyA") leftOn=true;
+  if(e.code==="ArrowRight"||e.code==="KeyD") rightOn=true;
+  if(e.code==="Space"){
+    e.preventDefault();
+    launch();
+  }
+});
+document.addEventListener("keyup",e=>{
+  if(e.code==="ArrowLeft"||e.code==="KeyA") leftOn=false;
+  if(e.code==="ArrowRight"||e.code==="KeyD") rightOn=false;
+});
+
+newBall();
+setInterval(update,1000/60);
+</script>
+</body>
+</html>
