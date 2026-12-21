@@ -1,334 +1,369 @@
+
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>星光彈珠台</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>歡樂彈珠機</title>
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: #100e25;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+*{box-sizing:border-box}
+body{
+  margin:0;background:#071c3b;color:white;
+  font-family:Arial,sans-serif;text-align:center;
+  padding:15px;
 }
-h1 {
-  color: #ffd86b;
-  text-shadow: 0 0 15px #ff9d42;
-  margin: 20px 0 5px;
+h1{color:#ffd34e;text-shadow:0 0 12px #ff9d00}
+.machine{
+  max-width:460px;margin:auto;
+  background:#102e56;border:7px solid #e7b83c;
+  border-radius:22px;padding:12px;
+  box-shadow:0 0 20px #000;
 }
-p { color: #c9c4e8; margin: 8px; }
-.info {
-  display: flex;
-  gap: 35px;
-  margin: 12px;
-  font-size: 18px;
+.panel{
+  display:flex;justify-content:space-around;
+  background:#050d1d;padding:12px;
+  border:3px solid #c99b30;border-radius:10px;
+  margin-bottom:12px;
 }
-.info span { color: #ffd86b; }
-canvas {
-  width: min(92vw, 400px);
-  height: auto;
-  border: 3px solid #b69cff;
-  border-radius: 18px;
-  background: #17143b;
-  box-shadow: 0 0 25px #865aff77;
+.panel strong{color:#ffdb52;font-size:22px}
+.lamps{
+  display:grid;grid-template-columns:repeat(5,1fr);
+  gap:5px;margin:12px 0;
 }
-button {
-  border: 0;
-  border-radius: 12px;
-  padding: 12px 25px;
-  margin: 12px 5px;
-  background: #9a70ff;
-  color: white;
-  font-size: 17px;
-  font-weight: bold;
-  cursor: pointer;
+.lamp{
+  padding:12px 2px;border-radius:8px;
+  background:#263344;border:2px solid #68758a;
+  color:#8995a8;font-weight:bold;
 }
-button:active { transform: scale(.94); }
-.controls {
-  display: flex;
-  gap: 30px;
+.lamp.on{
+  background:#ffdc39;color:#5b2300;
+  border-color:white;box-shadow:0 0 15px #ffe45c;
 }
-.controls button {
-  width: 115px;
-  background: #ff8cba;
+canvas{
+  width:100%;height:auto;
+  background:#0b2445;border:3px solid #d5ad4c;
+  border-radius:10px;display:block;
+  touch-action:manipulation;
 }
+button{
+  border:0;border-radius:10px;padding:13px 20px;
+  margin:7px;background:#d82e24;color:white;
+  font-size:17px;font-weight:bold;cursor:pointer;
+}
+button:disabled{opacity:.4}
+.message{color:#ffdf6c;min-height:28px;margin:10px}
+.hint{font-size:13px;color:#c5d3e7}
 </style>
 </head>
 <body>
 
-<h1>✨ 星光彈珠台 ✨</h1>
-<p>讓彈珠在星空中跳躍吧！</p>
+<h1>★ 歡樂彈珠機 ★</h1>
 
-<div class="info">
-  <div>分數：<span id="score">0</span></div>
-  <div>剩餘球數：<span id="lives">3</span></div>
+<div class="machine">
+  <div class="panel">
+    <div>剩餘次數<br><strong id="shots">10</strong></div>
+    <div>遊戲分數<br><strong id="score">0</strong></div>
+  </div>
+
+  <div class="lamps" id="lamps"></div>
+
+  <canvas id="game" width="400" height="570"></canvas>
+
+  <div class="message" id="message">
+    按下開始遊戲，抽選亮燈目標！
+  </div>
+
+  <button id="start" onclick="startGame()">開始遊戲</button>
+  <button id="fire" onclick="fireBall()" disabled>發射彈珠</button>
+  <button onclick="resetGame()">重新開始</button>
+
+  <p class="hint">點擊畫面選擇發射方向，也可以使用發射按鈕。</p>
 </div>
-
-<canvas id="game" width="400" height="650"></canvas>
-
-<button onclick="launch()">🚀 發射彈珠</button>
-
-<div class="controls">
-  <button id="left">◀ 左彈板</button>
-  <button id="right">右彈板 ▶</button>
-</div>
-
-<button onclick="restart()">重新開始</button>
-<p>鍵盤操作：A / ← 左彈板　D / → 右彈板　空白鍵發射</p>
 
 <script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
 
-let score = 0;
-let lives = 3;
-let running = true;
-let ball = null;
-let leftOn = false;
-let rightOn = false;
-let leftAngle = 0;
-let rightAngle = 0;
+const multipliers=[2,4,6,8,10];
+const lampCounts=[4,3,2,1,1];
 
-const bumpers = [
-  {x:120,y:180,r:25},
-  {x:280,y:180,r:25},
-  {x:200,y:290,r:30},
-  {x:105,y:380,r:23},
-  {x:295,y:380,r:23}
-];
+let score=0;
+let shots=10;
+let active=false;
+let playing=false;
+let ball=null;
+let target=-1;
+let lamps=[];
+let aimX=200;
+let message="準備開始！";
 
-function newBall() {
-  ball = {
-    x:350, y:550,
-    vx:0, vy:0,
-    r:9,
-    launched:false
-  };
+const pins=[];
+for(let y=65;y<390;y+=48){
+  for(let x=35;x<390;x+=42){
+    pins.push({
+      x:x+((Math.floor(y/48)%2)*20),
+      y:y,
+      r:4
+    });
+  }
 }
 
-function launch() {
-  if (!running || !ball || ball.launched) return;
-  ball.launched = true;
-  ball.vx = -3.5;
-  ball.vy = -9.5;
-}
+function chooseTarget(){
+  // 隨機選擇一種倍率
+  target=Math.floor(Math.random()*5);
+  lamps=Array(5).fill(false);
 
-function restart() {
-  score = 0;
-  lives = 3;
-  running = true;
-  newBall();
-  updateInfo();
-}
+  // 依規則亮起不同數量的燈
+  let indices=[0,1,2,3,4];
+  indices.sort(()=>Math.random()-.5);
 
-function updateInfo() {
-  document.getElementById("score").textContent = score;
-  document.getElementById("lives").textContent = lives;
-}
-
-function circle(x,y,r,color,glow) {
-  ctx.save();
-  ctx.shadowBlur = 18;
-  ctx.shadowColor = glow;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x,y,r,0,Math.PI*2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function draw() {
-  ctx.clearRect(0,0,400,650);
-
-  // 背景星星
-  for(let i=0;i<35;i++){
-    let x=(i*83+30)%390;
-    let y=(i*137+20)%640;
-    circle(x,y,1.5,"#ffffff","#ffffff");
+  for(let i=0;i<lampCounts[target];i++){
+    lamps[indices[i]]=true;
   }
 
-  // 外框
-  ctx.strokeStyle="#b69cff";
-  ctx.lineWidth=6;
-  ctx.strokeRect(12,12,376,626);
+  // 確保被抽中的倍率區一定有亮燈
+  lamps[target]=true;
 
-  // 障礙物
-  bumpers.forEach(b=>{
-    circle(b.x,b.y,b.r,"#ff75bd","#ff50bb");
-    circle(b.x,b.y,9,"#fff2a8","#fff2a8");
+  renderLamps();
+}
+
+function renderLamps(){
+  document.getElementById("lamps").innerHTML=
+    multipliers.map((m,i)=>
+      `<div class="lamp ${lamps[i]?"on":""}">
+      ${m}倍<br>${lamps[i]?"●":"○"}</div>`
+    ).join("");
+}
+
+function startGame(){
+  if(active)return;
+  if(shots<=0)return;
+
+  active=true;
+  chooseTarget();
+  message="倍率已抽選！瞄準後發射彈珠。";
+  updateUI();
+  document.getElementById("start").disabled=true;
+  document.getElementById("fire").disabled=false;
+}
+
+function fireBall(){
+  if(!active||playing||shots<=0)return;
+
+  shots--;
+  playing=true;
+
+  ball={
+    x:200,y:525,
+    vx:(aimX-200)*0.025,
+    vy:-8,
+    r:8
+  };
+
+  updateUI();
+  document.getElementById("fire").disabled=true;
+  message="彈珠發射中！";
+}
+
+function updateUI(){
+  document.getElementById("shots").textContent=shots;
+  document.getElementById("score").textContent=score;
+}
+
+function drawMachine(){
+  ctx.clearRect(0,0,400,570);
+
+  // 背景格線
+  ctx.strokeStyle="#193c62";
+  ctx.lineWidth=1;
+  for(let x=20;x<400;x+=40){
+    ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,570);ctx.stroke();
+  }
+
+  // 頂部裝飾
+  ctx.fillStyle="#e8bd47";
+  ctx.font="bold 19px Arial";
+  ctx.textAlign="center";
+  ctx.fillText("★ PINBALL ★",200,30);
+
+  // 彈針
+  pins.forEach(p=>{
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle="#f2d16b";
+    ctx.shadowColor="#ffce48";
+    ctx.shadowBlur=5;
+    ctx.fill();
+    ctx.shadowBlur=0;
   });
 
-  // 彈板
-  drawFlipper(120,560,leftAngle,"#63e9ff");
-  drawFlipper(280,560,rightAngle,"#ff83bd");
+  // 下方五個目標區
+  const colors=["#f04435","#f4cb39","#37d56a","#4d9fff","#e8a4ff"];
+  for(let i=0;i<5;i++){
+    const x=12+i*76;
+    ctx.fillStyle=lamps[i]?colors[i]:"#27394c";
+    ctx.fillRect(x,435,68,65);
+    ctx.strokeStyle="#f5d36b";
+    ctx.lineWidth=2;
+    ctx.strokeRect(x,435,68,65);
 
-  // 發射區
-  ctx.fillStyle="#ffd86b";
-  ctx.fillRect(365,480,7,150);
+    ctx.fillStyle="white";
+    ctx.font="bold 17px Arial";
+    ctx.fillText(multipliers[i]+"X",x+34,475);
+
+    if(lamps[i]){
+      ctx.beginPath();
+      ctx.arc(x+34,440,5,0,Math.PI*2);
+      ctx.fillStyle="#fff7b0";
+      ctx.fill();
+    }
+  }
+
+  // 發射器
+  ctx.fillStyle="#c7a044";
+  ctx.fillRect(365,70,15,350);
+  ctx.fillStyle="#e8bd47";
+  ctx.fillRect(370,500,10,55);
+
+  // 發射方向
+  if(!playing&&active){
+    ctx.strokeStyle="#ffffff88";
+    ctx.setLineDash([5,5]);
+    ctx.beginPath();
+    ctx.moveTo(200,525);
+    ctx.lineTo(aimX,400);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   // 彈珠
   if(ball){
-    circle(ball.x,ball.y,ball.r,"#ffffff","#8eeaff");
-    circle(ball.x-3,ball.y-3,3,"#b9f6ff","#ffffff");
+    ctx.beginPath();
+    ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
+    ctx.fillStyle="#ffffff";
+    ctx.shadowColor="#9deaff";
+    ctx.shadowBlur=14;
+    ctx.fill();
+    ctx.shadowBlur=0;
   }
 
-  if(!running){
-    ctx.fillStyle="rgba(0,0,0,.7)";
-    ctx.fillRect(30,260,340,110);
-    ctx.fillStyle="#ffd86b";
-    ctx.font="bold 32px Arial";
-    ctx.textAlign="center";
-    ctx.fillText("遊戲結束！",200,310);
-    ctx.font="20px Arial";
-    ctx.fillText("點擊重新開始",200,345);
-  }
+  // 機台邊框
+  ctx.strokeStyle="#d6a83e";
+  ctx.lineWidth=5;
+  ctx.strokeRect(5,5,390,560);
 }
 
-function drawFlipper(x,y,angle,color){
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.rotate(angle);
-  ctx.fillStyle=color;
-  ctx.shadowColor=color;
-  ctx.shadowBlur=15;
-  ctx.beginPath();
-  ctx.roundRect(-48,-9,96,18,9);
-  ctx.fill();
-  ctx.restore();
-}
+function physics(){
+  if(playing&&ball){
+    ball.vy+=0.12;
+    ball.x+=ball.vx;
+    ball.y+=ball.vy;
 
-function collideFlipper(x,y,angle){
-  const length=48;
-  const ax=x-length*Math.cos(angle);
-  const ay=y-length*Math.sin(angle);
-  const bx=x+length*Math.cos(angle);
-  const by=y+length*Math.sin(angle);
-
-  const dx=bx-ax;
-  const dy=by-ay;
-  const t=Math.max(0,Math.min(1,
-    ((ball.x-ax)*dx+(ball.y-ay)*dy)/(dx*dx+dy*dy)
-  ));
-
-  const px=ax+t*dx;
-  const py=ay+t*dy;
-  const dist=Math.hypot(ball.x-px,ball.y-py);
-
-  if(dist<ball.r+8){
-    const nx=(ball.x-px)/(dist||1);
-    const ny=(ball.y-py)/(dist||1);
-    ball.x=px+nx*(ball.r+9);
-    ball.y=py+ny*(ball.r+9);
-    ball.vx+=nx*3;
-    ball.vy-=7;
-    score+=10;
-    updateInfo();
-  }
-}
-
-function update(){
-  if(!running || !ball) return;
-
-  leftAngle += ((leftOn ? -0.65 : 0.35)-leftAngle)*0.25;
-  rightAngle += ((rightOn ? 0.65 : -0.35)-rightAngle)*0.25;
-
-  if(!ball.launched) {
-    draw();
-    return;
-  }
-
-  ball.vy+=0.18;
-  ball.x+=ball.vx;
-  ball.y+=ball.vy;
-
-  // 左右牆壁
-  if(ball.x<25){
-    ball.x=25;
-    ball.vx=Math.abs(ball.vx)*0.85;
-  }
-  if(ball.x>375){
-    ball.x=375;
-    ball.vx=-Math.abs(ball.vx)*0.85;
-  }
-
-  // 上方牆壁
-  if(ball.y<25){
-    ball.y=25;
-    ball.vy=Math.abs(ball.vy)*0.85;
-  }
-
-  // 撞擊圓形障礙物
-  bumpers.forEach(b=>{
-    let dx=ball.x-b.x;
-    let dy=ball.y-b.y;
-    let d=Math.hypot(dx,dy);
-    if(d<ball.r+b.r){
-      let nx=dx/(d||1);
-      let ny=dy/(d||1);
-      ball.x=b.x+nx*(ball.r+b.r);
-      ball.y=b.y+ny*(ball.r+b.r);
-      let dot=ball.vx*nx+ball.vy*ny;
-      ball.vx-=2*dot*nx;
-      ball.vy-=2*dot*ny;
-      ball.vx*=1.1;
-      ball.vy*=1.1;
-      score+=50;
-      updateInfo();
+    // 左右邊界
+    if(ball.x<15){
+      ball.x=15;ball.vx=Math.abs(ball.vx)*.8;
     }
-  });
-
-  // 彈板碰撞
-  collideFlipper(120,560,leftAngle);
-  collideFlipper(280,560,rightAngle);
-
-  // 掉出遊戲區
-  if(ball.y>660){
-    lives--;
-    updateInfo();
-    if(lives<=0){
-      running=false;
-    }else{
-      newBall();
+    if(ball.x>355){
+      ball.x=355;ball.vx=-Math.abs(ball.vx)*.8;
     }
-  }
 
-  draw();
+    // 彈針碰撞
+    pins.forEach(p=>{
+      const dx=ball.x-p.x;
+      const dy=ball.y-p.y;
+      const d=Math.hypot(dx,dy);
+
+      if(d<ball.r+p.r){
+        const nx=dx/(d||1);
+        const ny=dy/(d||1);
+        ball.x=p.x+nx*(ball.r+p.r);
+        ball.y=p.y+ny*(ball.r+p.r);
+
+        const dot=ball.vx*nx+ball.vy*ny;
+        ball.vx-=2*dot*nx;
+        ball.vy-=2*dot*ny;
+
+        ball.vx+= (Math.random()-.5)*1.5;
+        ball.vy*=.95;
+      }
+    });
+
+    // 到達目標區
+    if(ball.y>=435){
+      const index=Math.floor(ball.x/76);
+      finishShot(index);
+    }
+
+    if(ball.y>565)finishShot(-1);
+  }
 }
 
-function setControl(side,value){
-  if(side==="left") leftOn=value;
-  else rightOn=value;
+function finishShot(index){
+  playing=false;
+  ball=null;
+
+  if(index>=0&&index<5&&lamps[index]){
+    const points=100*multipliers[index];
+    score+=points;
+    message="命中 "+multipliers[index]+" 倍！獲得 "+points+" 分！";
+  }else{
+    message="沒有命中亮燈區，本次沒有得分。";
+  }
+
+  updateUI();
+  drawMachine();
+
+  if(shots<=0){
+    active=false;
+    message+=" 遊戲結束！總分："+score;
+    document.getElementById("start").disabled=true;
+    document.getElementById("fire").disabled=true;
+  }else{
+    document.getElementById("start").disabled=false;
+    document.getElementById("fire").disabled=true;
+    message+=" 按開始抽選下一次目標。";
+  }
+
+  document.getElementById("message").textContent=message;
 }
 
-["left","right"].forEach(side=>{
-  const btn=document.getElementById(side);
-  btn.addEventListener("pointerdown",e=>{
-    e.preventDefault();
-    setControl(side,true);
-  });
-  ["pointerup","pointerleave","pointercancel"].forEach(event=>{
-    btn.addEventListener(event,()=>setControl(side,false));
-  });
+canvas.addEventListener("pointerdown",e=>{
+  if(!active||playing)return;
+  const rect=canvas.getBoundingClientRect();
+  aimX=(e.clientX-rect.left)*400/rect.width;
+  aimX=Math.max(30,Math.min(350,aimX));
+  drawMachine();
 });
 
-document.addEventListener("keydown",e=>{
-  if(e.code==="ArrowLeft"||e.code==="KeyA") leftOn=true;
-  if(e.code==="ArrowRight"||e.code==="KeyD") rightOn=true;
-  if(e.code==="Space"){
-    e.preventDefault();
-    launch();
-  }
-});
-document.addEventListener("keyup",e=>{
-  if(e.code==="ArrowLeft"||e.code==="KeyA") leftOn=false;
-  if(e.code==="ArrowRight"||e.code==="KeyD") rightOn=false;
-});
+function resetGame(){
+  score=0;
+  shots=10;
+  active=false;
+  playing=false;
+  ball=null;
+  target=-1;
+  lamps=Array(5).fill(false);
+  renderLamps();
+  updateUI();
+  document.getElementById("start").disabled=false;
+  document.getElementById("fire").disabled=true;
+  document.getElementById("message").textContent="按下開始遊戲，抽選亮燈目標！";
+  drawMachine();
+}
+
+function loop(){
+  physics();
+  drawMachine();
+  requestAnimationFrame(loop);
+}
+
+renderLamps();
+updateUI();
+drawMachine();
+loop();
+</script>
+</body>
+</html>
 
 newBall();
 setInterval(update,1000/60);
